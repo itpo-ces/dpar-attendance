@@ -52,6 +52,7 @@ dialog{width:min(680px,94vw);max-height:86vh;padding:0;border:1px solid var(--li
 dialog::backdrop{background:#0008}.man-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
 .man-head h2{margin:0;font-size:17px}.man-body{padding:4px 20px 20px}.man-body h3{font-size:15px;margin:18px 0 6px}.man-body :is(ol,ul){margin:0;padding-left:20px}.man-body li{margin-bottom:4px}
 .man-body code{overflow-wrap:anywhere;font-size:13px}
+.check.attention{outline:2px solid #e0a020;outline-offset:4px;border-radius:4px;font-weight:600}
 </style>
 </head>
 <body>
@@ -134,7 +135,8 @@ dialog::backdrop{background:#0008}.man-head{position:sticky;top:0;display:flex;j
     <button class="link" id="reset-hol">Restore default list</button></details>
 </section>
 <section class="preview" aria-label="Preview">
-  <div class="card"><label class="check" style="margin:0 0 10px"><input type="checkbox" id="approve">The signers approve their saved signatures for these dates</label>
+  <div class="card"><p class="warn" id="sig-hint" role="status" style="margin:0 0 10px" hidden>Your saved signatures are not on the sheets yet. Tick the box below to add them.</p>
+    <label class="check" id="approve-row" style="margin:0 0 10px"><input type="checkbox" id="approve">The signers approve their saved signatures for these dates</label>
     <button class="primary" id="dl-both">Download both sheets</button>
     <div class="actions"><button id="dl-in">Time In PDF</button><button id="dl-out">Time Out PDF</button></div>
     <p class="note">Print on A4 at 100% / Actual size. Saved signatures print only when the box above is ticked.</p>
@@ -254,6 +256,7 @@ function layout(k,page,pages){
 const pageCount=k=>Math.max(1,Math.ceil(S[k].rows.length/4));
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 function draw(){
+  const held=['in','out'].some(k=>sigList(k).some(u=>!shown(u)));$('sig-hint').hidden=!held;$('approve-row').classList.toggle('attention',held);
   $('sheets').innerHTML=Array.from({length:pageCount(tab)},(_,p)=>{const{items,images}=layout(tab,p,pageCount(tab));
     return`<div class="sheet"><svg viewBox="0 0 595.2 841.8" role="img" aria-label="Preview, page ${p+1}"><image href="data:image/svg+xml;base64,${T[tab].png}" width="595.2" height="841.8"/>`
     +images.map(i=>`<image href="${i.src}" x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}"/>`).join('')
@@ -430,7 +433,7 @@ $('copy').onclick=()=>{const from=tab,to=from==='in'?'out':'in',label=k=>k==='in
 $('export').onclick=()=>saveFile(new Blob([JSON.stringify({app:KEY,version:1,sheets:S,holidays:$('holidays').value,submit:getSubmit()},null,2)],{type:'application/json'}),`DPAR defaults ${iso(new Date())}.json`);
 $('import').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=parseFile(await f.text());undo=null;$('undo').hidden=true;fresh.clear();$('approve').checked=false;S=d.sheets;if(d.holidays)$('holidays').value=d.holidays;if(d.submit){setSubmit(d.submit);write(SKEY,JSON.stringify(getSubmit()))}fill();if(save())note('Imported and saved as defaults.')}
+  try{const d=parseFile(await f.text());undo=null;$('undo').hidden=true;fresh.clear();$('approve').checked=false;S=d.sheets;if(d.holidays)$('holidays').value=d.holidays;if(d.submit){setSubmit(d.submit);write(SKEY,JSON.stringify(getSubmit()))}fill();if(save())note('Imported and saved as defaults.'+(['in','out'].some(k=>sigList(k).length)?' Tick the approval box to put the signatures on the sheets.':''))}
   catch(err){note('Import failed: '+(err instanceof SyntaxError?'the file is not valid JSON.':err.message))}};
 $('factory').onclick=()=>{keepForUndo();fresh.clear();S={in:factorySheet('in'),out:factorySheet('out')};fill();note('Original form values loaded. Saved defaults stay until you save again.')};
 $('approve').onchange=draw;
